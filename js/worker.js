@@ -4,7 +4,7 @@ importScripts('model.js', 'image.js', 'face.js', 'fallback.js');
 let queue = Promise.resolve();
 onmessage = ({ data }) => { queue = queue.then(() => work(data)); };
 
-async function work({ warm, id, px, W, H, w, h, char }) {
+async function work({ warm, id, px, W, H, w, h, look }) {
   if (warm) return Promise.all([animeModel(), faceModel()]).then(() => postMessage({ type: 'ready', threads: ort.env.wasm.numThreads }), e => postMessage({ type: 'ready', error: String(e) }));
   try {
     const t0 = performance.now(), im = { w: W, h: H, d: new Float32Array(W * H * 3) };
@@ -16,7 +16,7 @@ async function work({ warm, id, px, W, H, w, h, char }) {
     // 1. 전처리: 얼굴 찾기
     try { found = await faces(im); } catch (e) { reason ||= 'face: ' + e; }
     postMessage({ type: 'faces', id, n: found.length });
-    if (char && found.length) photo = character(im, found);
+    if (look !== 'plain' && found.length) photo = character(im, found, look);
 
     // 2. 변환: 모델이 실패하면 처음부터 필터로 다시 그린다
     let out;

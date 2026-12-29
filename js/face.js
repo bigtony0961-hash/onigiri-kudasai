@@ -18,22 +18,38 @@ async function faces(im) {
   return keep.sort((a, b) => b.w - a.w).filter(f => f.w > Math.max(im.w, im.h) * .035).slice(0, 5);
 }
 
-// 큰 눈, 작은 코와 입, 갸름한 턱
-function character(im, fs) {
+// 얼굴 찾기 모델이 준 눈 위치 근처에서 가장 어두운 둥근 곳(눈동자)을 찾아 중심을 바로잡는다
+function pupil(im, [ex, ey], u) {
+  const r = u * .085, step = Math.max(1, u * .025), t = [0, 0, 0];
+  let best = 1e9, X = ex, Y = ey;
+  for (let dy = -u * .1; dy <= u * .12; dy += step) for (let dx = -u * .16; dx <= u * .16; dx += step) {
+    let v = 0, n = 0;
+    for (let y = -r; y <= r; y += r / 3) for (let x = -r; x <= r; x += r / 3) if (x * x + y * y <= r * r) { at(im, ex + dx + x, ey + dy + y, t); v += luma(t, 0); n++; }
+    v = v / n + 45 * ((dx / (u * .16)) ** 2 + (dy / (u * .1)) ** 2) * .35;
+    if (v < best) { best = v; X = ex + dx; Y = ey + dy; }
+  }
+  return [X, Y];
+}
+
+// 눈을 키우고, 코와 입은 줄이고, 턱은 갸름하게 한다. [눈 가로, 눈 세로, 코, 입, 턱]
+const looks = { big: [1.42, 1.58, .94, .96, .06], char: [1.68, 1.95, .76, .8, .18] };
+function character(im, fs, look) {
+  const [ex, ey, no, mo, jaw] = looks[look] || looks.big;
   const o = { w: im.w, h: im.h, d: im.d.slice() }, t = [0, 0, 0];
   for (const f of fs) {
-    const [a, b, nose, m1, m2] = f.p, ed = Math.hypot(b[0] - a[0], b[1] - a[1]), u = Math.max(ed, f.w * .42), side = clamp(ed / (f.w * .42), .3, 1);
+    const [a0, b0, nose, m1, m2] = f.p, u0 = Math.max(Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), f.w * .42);
+    const a = pupil(im, a0, u0), b = pupil(im, b0, u0), ed = Math.hypot(b[0] - a[0], b[1] - a[1]), u = Math.max(ed, f.w * .42), side = clamp(ed / (f.w * .42), .3, 1);
     const mx = (m1[0] + m2[0]) / 2, my = (m1[1] + m2[1]) / 2, s = v => 1 + (v - 1) * side;
-    const spots = [[a[0], a[1], .5, .43, s(1.62), s(1.8)], [b[0], b[1], .5, .43, s(1.62), s(1.8)], [nose[0], nose[1], .43, .37, s(.72), s(.72)], [mx, my, .69, .37, s(.76), s(.76)]];
+    const spots = [[a[0], a[1], .5, .46, s(ex), s(ey)], [b[0], b[1], .5, .46, s(ex), s(ey)], [nose[0], nose[1], .43, .37, s(no), s(no)], [mx, my, .69, .37, s(mo), s(mo)]];
     const x0 = clamp(f.x - f.w | 0, 0, im.w), x1 = clamp(f.x + f.w | 0, 0, im.w), y0 = clamp(f.y - f.h | 0, 0, im.h), y1 = clamp(f.y + f.h | 0, 0, im.h);
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       let X = x, Y = y;
       const j = clamp((y - my + u * .34) / (u * .86), 0, 1) * clamp(1 - Math.abs(y - my - u * .3) / (u * .86), 0, 1);
-      X += (X - mx) * .2 * side * j * Math.exp(-(((x - mx) / (u * 1.07)) ** 2));
+      X += (X - mx) * jaw * side * j * Math.exp(-(((x - mx) / (u * 1.07)) ** 2));
       for (const [cx, cy, rx, ry, sx, sy] of spots) {
         const d = Math.hypot((X - cx) / (rx * u), (Y - cy) / (ry * u));
         if (d >= 1) continue;
-        const v = 1 - d, e = v * v * (3 - 2 * v);
+        const v = Math.min(1, (1 - d) / .72), e = v * v * (3 - 2 * v);
         X = cx + (X - cx) * (1 + (1 / sx - 1) * e); Y = cy + (Y - cy) * (1 + (1 / sy - 1) * e);
       }
       if (X === x && Y === y) continue;

@@ -2,11 +2,11 @@
 {
 const $=i=>document.getElementById(i),art=$('art'),photo=$('photo'),split=$('split');
 const sets={
-  face:[['plain','원래 비율'],['char','큰 눈 캐릭터']],
+  face:[['big','눈 크게'],['char','눈 아주 크게'],['plain','원래 비율']],
   mood:[['tale','따뜻한 동화'],['none','그대로'],['summer','맑은 여름'],['sunset','노을'],['rain','비 오는 밤'],['forest','숲속']],
   size:[['640','빠르게'],['768','보통'],['1024','선명하게']]
 };
-const pick={face:'plain',mood:'tale',size:'640'};
+const pick={face:'big',mood:'tale',size:'640'};
 let worker,src=null,raw=null,count=0,engine='model',urls=[],tick,run=0;
 
 // a: 그림이 보이는 비율. 왼쪽은 원본, 오른쪽은 그림
@@ -55,7 +55,7 @@ async function convert(){
   raw=null;show(0);old.forEach(URL.revokeObjectURL);$('out').hidden=true;$('msg').textContent='';
   $('busy').hidden=false;$('step').textContent='준비하는 중';$('sec').textContent='';$('bar').firstChild.style.width='0';clearInterval(tick);
   if(!worker)make();
-  const px=x.getImageData(0,0,W,H).data;worker.postMessage({id,px,W,H,...size,char:pick.face==='char'},[px.buffer]);
+  const px=x.getImageData(0,0,W,H).data;worker.postMessage({id,px,W,H,...size,look:pick.face},[px.buffer]);
 }
 
 async function grade(){
