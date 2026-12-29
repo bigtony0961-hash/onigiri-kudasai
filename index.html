@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>그림 카메라</title>
-<meta name="claude:search" content="사진을 찍거나 고르면 손그림 애니메이션풍 일러스트로 바꿔 주는 카메라 웹앱. 인물과 풍경 그림체, 여름·노을·밤비·숲속 분위기를 고르고 원본과 비교한다. 짙은 초록 바탕의 휴대폰용 화면. Photo to anime illustration camera filter.">
+<meta name="claude:search" content="사진을 찍거나 고르면 손그림 애니메이션 장면으로 새로 그려 주는 카메라 웹앱. 여름·노을·밤비·숲속 분위기를 고르고 원본과 비교한다. 짙은 초록 바탕의 휴대폰용 화면. Photo to anime illustration camera filter.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
 <style>
@@ -20,7 +20,7 @@ header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
 header span{color:var(--soft);font-size:14px}
 #stage{position:relative;background:var(--deep);border-radius:16px;overflow:hidden;line-height:0}
 #stage img{width:100%;display:block}
-#art{position:absolute;inset:0;height:100%;-webkit-touch-callout:default}
+#art{position:absolute;inset:0;height:100%;object-fit:cover;-webkit-touch-callout:default}
 #edge{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--ink);pointer-events:none}
 .tag{position:absolute;top:12px;padding:5px 12px;border-radius:8px;background:var(--deep);color:var(--ink);font-size:14px;line-height:1.4;pointer-events:none}#tagL{left:12px}#tagR{right:12px}
 #busy{position:absolute;inset:auto 0 0;background:var(--deep);padding:12px 16px;line-height:1.4}
@@ -30,11 +30,11 @@ header span{color:var(--soft);font-size:14px}
 input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--sky)}
 #msg{margin:0;min-height:24px;font-size:14px;color:var(--soft)}
 </style>
-<header><h1>그림 카메라</h1><span>찍으면 그림이 돼요</span></header>
+<header><h1>그림 카메라</h1><span>찍으면 애니메이션이 돼요</span></header>
 <div id="stage"><img id="photo" src="cafe.jpg" alt="원본 사진"><img id="art" src="cafe-art.jpg" alt="그림으로 바뀐 사진"><div id="edge"></div><span class="tag" id="tagL">원본</span><span class="tag" id="tagR">그림</span>
 <div id="busy" hidden><span id="step" aria-live="polite"></span> <span id="sec"></span><div id="bar"><i></i></div></div></div>
 <label id="cmp" for="split"><span>밀어서 비교</span><input type="range" id="split" min="0" max="100" value="50" aria-label="원본과 그림의 경계 위치"></label>
-<p id="msg" aria-live="polite">분위기 예시예요. 이 그림은 Gemini로 만들었고, 앱의 결과는 이보다 단순해요.</p>
+<p id="msg" aria-live="polite">예시예요. 오른쪽은 Gemini로 새로 그린 그림이에요.</p>
 <style>
 #act{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;margin:10px 0 20px}
 .pick{position:relative;display:grid;place-items:center;min-height:56px;font-size:18px}
@@ -49,22 +49,44 @@ footer{border-top:1px solid var(--line);padding-top:12px;color:var(--soft);font-
 <div id="act"><label class="pick" id="shoot">사진 찍기<input type="file" id="cam" accept="image/*" capture="environment"></label>
 <label class="pick">앨범<input type="file" id="album" accept="image/*"></label></div>
 <div id="out" hidden><button id="save" hidden>그림 저장하기</button><span id="hold" style="font-size:14px;color:var(--soft)">그림을 길게 누르면 저장할 수 있어요.</span></div>
-<fieldset><legend>그림체</legend><div class="row" id="model"></div></fieldset>
+<style>
+#keybox{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px}
+#keybox p{margin:0 0 10px;font-size:14px;color:var(--soft)}#keybox a{color:var(--sky)}
+#keyrow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:10px}
+#key{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--deep);color:var(--ink)}
+#keybox button{padding:0 14px}#keysave,#again{background:var(--sky);border-color:var(--sky);color:var(--deep)}
+#again{width:100%;margin-bottom:16px;font-size:17px;min-height:52px}
+#keyon{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:16px;font-size:14px;color:var(--soft)}#keyon button{padding:0 14px}
+</style>
+<button id="again" hidden>애니메이션으로 그리기</button>
+<fieldset><legend>변환 방식</legend><div class="row" id="engine"></div></fieldset>
+<div id="keybox" hidden>
+<p>애니메이션 AI를 쓰려면 Gemini API 키가 필요해요. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio에서 키 만들기</a></p>
+<div id="keyrow"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API 키 붙여 넣기" aria-label="Gemini API 키" aria-describedby="keyerr"><button id="keysave">저장</button></div>
+<p id="keyerr" aria-live="polite" style="color:#ffb3a3"></p>
+<p>키는 이 기기의 브라우저에만 저장하고 Google에 요청할 때만 써요. 다른 사람과 같이 쓰는 기기에서는 넣지 마세요. 이미지 생성은 유료라 결제 등록이 필요해요.</p>
+<p>키 없이 쓰려면 Gemini 앱에 사진과 아래 지시문을 넣으세요.</p><button id="copy">지시문 복사</button>
+</div>
+<div id="keyon" hidden><span>API 키가 연결되어 있어요</span><button id="keydel">키 지우기</button></div>
+<fieldset id="f-quality"><legend>품질 (한 장 요금)</legend><div class="row" id="quality"></div></fieldset>
+<fieldset id="f-model"><legend>그림체</legend><div class="row" id="model"></div></fieldset>
 <fieldset><legend>분위기</legend><div class="row" id="mood"></div></fieldset>
-<fieldset><legend>크기</legend><div class="row" id="size"></div></fieldset>
-<footer><p>변환은 이 기기 안에서만 해요. 사진은 어디에도 전송되지 않아요.</p><p>AI로 만든 그림이에요. 변환 모델: animegan2-pytorch (Bryan Lee, MIT). 예시 그림: Gemini.</p></footer>
+<fieldset id="f-size"><legend>크기</legend><div class="row" id="size"></div></fieldset>
+<footer><p id="privacy"></p><p>AI로 만든 그림이에요. 변환 모델: animegan2-pytorch (Bryan Lee, MIT). 예시 그림: Gemini.</p></footer>
 </main>
 <script>
 {
 const $=i=>document.getElementById(i), art=$('art'), photo=$('photo'), split=$('split');
 const sets={
+  engine:[['ai','애니메이션 AI'],['free','간이 필터 (무료)']],
+  quality:[['gemini-3.1-flash-image','고품질 · 약 $0.067'],['gemini-3.1-flash-lite-image','절약 · 약 $0.034']],
   model:[['scenery','풍경·실내·음식'],['people','인물·동물']],
   mood:[['tale','따뜻한 동화'],['none','그대로'],['summer','맑은 여름'],['sunset','노을'],['rain','비 오는 밤'],['forest','숲속']],
   size:[['448','빠르게'],['576','보통'],['832','선명하게']]
 };
 // 분위기: 채도, 밝기, 대비, [곱하는 색], [그림자에 더하는 색]
 const moods={none:[1,1,1,[1,1,1],[0,0,0]],summer:[1.35,1.08,1.04,[1,1.02,1.03],[4,10,14]],sunset:[1.08,.97,1.02,[1.08,.97,.84],[18,4,16]],rain:[.8,.66,1.08,[.78,.95,1.12],[4,14,26]],forest:[1.2,.96,1.03,[.92,1.08,.9],[2,14,8]]};
-const pick={model:'scenery',mood:'tale',size:'448'};
+const pick={engine:'ai',quality:'gemini-3.1-flash-image',model:'scenery',mood:'tale',size:'448'};
 let cpu=false,worker,src=null,raw=null,orig=null,lite=false,urls=[],tick,run=0,name='sample';
 
 // a: 그림이 보이는 비율. 왼쪽은 원본, 오른쪽은 그림
@@ -75,7 +97,7 @@ for(const k in sets){
   $(k).innerHTML=sets[k].map(([v,t])=>`<button id="${k}-${v}" data-v="${v}" aria-pressed="${pick[k]===v}">${t}</button>`).join('');
   $(k).onclick=e=>{const b=e.target.closest('button');if(!b||pick[k]===b.dataset.v)return;
     pick[k]=b.dataset.v;for(const o of $(k).children)o.setAttribute('aria-pressed',o===b);
-    if(k==='mood'){if(raw)grade();else if(!src)sample()}else if(src)convert();else sample()};
+    changed(k)};
 }
 function toUrl(canvas,q){return new Promise(r=>canvas.toBlob(b=>{const u=URL.createObjectURL(b);urls.push(u);r(u)},'image/jpeg',q))}
 function idle(){active=false;clearInterval(tick);$('busy').hidden=true}
@@ -86,7 +108,7 @@ async function open(file){
   const u=URL.createObjectURL(file),im=new Image();
   im.src=u;
   try{await im.decode()}catch{URL.revokeObjectURL(u);return fail('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.')}
-  src=im;name='photo';convert();
+  src=im;name='photo';start();
 }
 async function sample(){const im=new Image();im.src='cafe.jpg';await im.decode();src=im;convert()}
 for(const i of ['cam','album'])$(i).onchange=e=>{open(e.target.files[0]);e.target.value=''};
@@ -104,6 +126,72 @@ function watch(d){
   },12000);
 }
 
+// ---- 애니메이션 AI (Gemini) ----
+const scenes={none:'원본 사진의 시간대, 날씨, 색감을 그대로 살려.',tale:'포근한 노란 빛이 번지고 초록이 싱그러운, 동화 같은 분위기로.',summer:'맑은 여름 한낮의 밝은 햇살로. 하늘이 보이면 청록빛 하늘과 입체적인 흰 뭉게구름을 그려.',sunset:'주황과 분홍빛 노을이 물드는 해 질 녘으로.',rain:'비 오는 밤, 젖은 바닥에 따뜻한 불빛이 비치는 분위기로.',forest:'나뭇잎 사이로 햇살이 드는 깊은 숲속 같은 싱그러운 초록빛으로.'};
+const prompt=()=>`이 사진을 손으로 그린 일본 극장판 애니메이션의 한 장면으로 완전히 새로 그려줘. 사진에 필터를 씌운 느낌이 아니라, 처음부터 셀 애니메이션과 배경 미술로 그린 장면이어야 해.
+- 배경: 불투명 수채와 과슈로 그린 세밀한 배경 미술. 잎사귀 하나, 나뭇결, 소품까지 또렷하게 그리고 뭉개지 마.
+- 인물이나 동물이 있으면: 가늘고 깨끗한 윤곽선, 단순하고 평평한 명암, 담백하고 따뜻한 표정의 애니메이션 캐릭터로 그려. 얼굴 특징, 머리 모양, 표정, 포즈, 옷은 알아볼 수 있게 유지해.
+- 빛: 부드럽고 따뜻하며 공기감이 느껴지게.
+- 분위기: ${scenes[pick.mood]}
+- 구도, 카메라 각도, 사물의 위치와 개수, 화면 비율은 원본과 같게 유지해.
+- 사진에 없는 인물이나 캐릭터, 글자, 로고, 서명은 추가하지 마.`;
+let key='';try{key=localStorage.getItem('gemini-key')||''}catch{}
+
+function ui(){
+  const ai=pick.engine==='ai';
+  $('keybox').hidden=!ai||!!key;$('keyon').hidden=!ai||!key;$('f-quality').hidden=!ai;$('f-model').hidden=$('f-size').hidden=ai;
+  $('privacy').textContent=ai?'애니메이션 AI를 쓰면 사진이 Google Gemini로 전송돼요.':'간이 필터는 이 기기 안에서만 변환해요. 사진은 전송되지 않아요.';
+}
+function changed(k){
+  ui();
+  if(pick.engine==='ai'){run++;ctl?.abort();idle();$('again').hidden=!src||!key;$('again').textContent=k==='mood'?'이 분위기로 다시 그리기':'애니메이션으로 그리기';return}
+  $('again').hidden=true;if(k==='engine')warm();
+  if(k==='mood'&&raw)grade();else if(src)convert();else if(k!=='engine')sample();
+}
+function start(){pick.engine==='ai'?animate():convert()}
+$('again').onclick=()=>animate();
+$('keysave').onclick=()=>{const v=$('key').value.trim();
+  if(!/^[\w.\-]{20,}$/.test(v)){$('keyerr').textContent='키를 다시 확인해 주세요. 빈칸 없이 전체를 붙여 넣어야 해요.';return}
+  key=v;$('key').value='';try{localStorage.setItem('gemini-key',v)}catch{}ui();$('again').hidden=!src;$('msg').textContent=src?'준비됐어요. 아래 버튼을 누르면 그려요.':'키를 저장했어요. 이제 사진을 찍어 보세요.'};
+$('key').oninput=()=>{$('keyerr').textContent=''};
+$('keydel').onclick=()=>{key='';try{localStorage.removeItem('gemini-key')}catch{}$('again').hidden=true;ui()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(prompt());$('copy').textContent='복사했어요'}catch{$('copy').textContent='복사하지 못했어요'}setTimeout(()=>{$('copy').textContent='지시문 복사'},2000)};
+
+let ctl;
+async function animate(){
+  const id=++run,k=Math.min(1,1280/Math.max(src.naturalWidth,src.naturalHeight));
+  ctl?.abort();
+  const c=document.createElement('canvas');c.width=Math.round(src.naturalWidth*k);c.height=Math.round(src.naturalHeight*k);
+  const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,0,0,c.width,c.height);
+  const old=urls;urls=[];photo.src=await toUrl(c,.92);if(id!==run)return;
+  raw=null;show(0);old.forEach(URL.revokeObjectURL);$('out').hidden=true;$('again').hidden=true;$('msg').textContent='';
+  if(!key){idle();$('msg').textContent='사진은 준비됐어요. 아래에서 API 키를 연결하면 애니메이션으로 그려요.';$('keybox').scrollIntoView({block:'center'});return}
+  clearInterval(tick);const t=Date.now(),bar=$('bar').firstChild;$('busy').hidden=false;$('step').textContent='애니메이션으로 그리는 중';$('sec').textContent='';bar.style.width='0';
+  tick=setInterval(()=>{const e=(Date.now()-t)/1000;$('sec').textContent=Math.round(e)+'초';bar.style.width=95*(1-Math.exp(-e/12))+'%'},250);
+  const mine=ctl=new AbortController(),late=setTimeout(()=>mine.abort('late'),120000);
+  let text='';
+  try{
+    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${pick.quality}:generateContent`,{method:'POST',signal:mine.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt()},{inlineData:{mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',.9).split(',')[1]}}]}],generationConfig:{responseModalities:['IMAGE']}})});
+    const j=await res.json().catch(()=>({}));if(id!==run)return;
+    if(!res.ok){
+      console.error('gemini',res.status,j.error?.status,j.error?.message);const m=j.error?.message||'';
+      text=/api key|api_key/i.test(m)||res.status===401||res.status===403?'API 키를 쓸 수 없어요. 키가 맞는지, 이 사이트에서 쓸 수 있는 키인지 확인해 주세요.':res.status===429?'사용 한도를 넘었거나 결제 등록이 안 됐어요. Google AI Studio에서 결제를 확인해 주세요.':res.status===404?'이 AI 모델을 쓸 수 없어요. 다른 품질을 골라 주세요.':res.status>=500?'Gemini가 붐비고 있어요. 잠시 뒤 다시 해 주세요.':'그리지 못했어요. ('+res.status+')';
+    }else{
+      const d=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.inlineData||p.inline_data).filter(Boolean).pop();
+      if(!d)text='AI가 이 사진은 그리지 않았어요. 다른 사진으로 해 주세요.';
+      else{
+        const type=d.mimeType||d.mime_type||'image/png',b=Uint8Array.from(atob(d.data),z=>z.charCodeAt(0)),u=URL.createObjectURL(new Blob([b],{type:/^image\/(png|jpeg|webp)$/.test(type)?type:'image/png'}));
+        urls.push(u);art.src=u;await art.decode().catch(()=>{});if(id!==run)return;
+        idle();show(100);$('out').hidden=false;$('msg').textContent='애니메이션이 완성됐어요. 막대를 움직여 원본과 비교해 보세요.';return;
+      }
+    }
+  }catch(e){if(id!==run)return;text=mine.signal.aborted?'시간이 너무 오래 걸려 멈췄어요. 다시 해 주세요.':'인터넷 연결을 확인하고 다시 해 주세요.'}
+  finally{clearTimeout(late)}
+  fail(text);$('again').hidden=!key;$('again').textContent='다시 그리기';
+}
+
+// ---- 간이 필터 (기기 안에서 변환) ----
 async function convert(){
   const id=++run,max=+pick.size,s=Math.min(1,max/Math.max(src.naturalWidth,src.naturalHeight));
   const r=v=>Math.max(256,Math.round(v*s/32)*32),w=r(src.naturalWidth),h=r(src.naturalHeight);
@@ -188,6 +276,6 @@ async function warm(){
   }catch{}
   if(!worker){worker=make();worker.onerror=()=>{worker=null};worker.onmessage=({data:d})=>{watch(d);if(d.type==='ready')console.info('ready',d.ep,d.threads,d.message||'')};worker.postMessage({warm:pick.model})}
 }
-warm();
+ui();if(pick.engine==='free')warm();
 }
 </script></body></html>
