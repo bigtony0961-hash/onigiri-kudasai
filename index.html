@@ -30,10 +30,10 @@ input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--sky)}
 #msg{margin:0;min-height:24px;font-size:14px;color:var(--soft)}
 </style>
 <header><h1>그림 카메라</h1><span>찍으면 그림이 돼요</span></header>
-<div id="stage"><img id="photo" src="sample.jpg" alt="원본 사진"><img id="art" src="sample-art.jpg" alt="그림으로 바뀐 사진"><div id="edge"></div>
+<div id="stage"><img id="photo" src="cafe.jpg" alt="원본 사진"><img id="art" src="cafe-art.jpg" alt="그림으로 바뀐 사진"><div id="edge"></div>
 <div id="busy" hidden><span id="step" aria-live="polite"></span> <span id="sec"></span><div id="bar"><i></i></div></div></div>
 <label id="cmp" for="split"><span>원본</span><input type="range" id="split" min="0" max="100" value="50" aria-label="원본과 그림 비교"><span>그림</span></label>
-<p id="msg" aria-live="polite">예시 사진이에요. 아래에서 직접 찍어 보세요.</p>
+<p id="msg" aria-live="polite">분위기 예시예요. 이 그림은 Gemini로 만들었고, 앱의 결과는 이보다 단순해요.</p>
 <style>
 #act{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;margin:10px 0 20px}
 .pick{position:relative;display:grid;place-items:center;min-height:56px;font-size:18px}
@@ -51,20 +51,20 @@ footer{border-top:1px solid var(--line);padding-top:12px;color:var(--soft);font-
 <fieldset><legend>그림체</legend><div class="row" id="model"></div></fieldset>
 <fieldset><legend>분위기</legend><div class="row" id="mood"></div></fieldset>
 <fieldset><legend>크기</legend><div class="row" id="size"></div></fieldset>
-<footer><p>변환은 이 기기 안에서만 해요. 사진은 어디에도 전송되지 않아요.</p><p>AI로 만든 그림이에요. 변환 모델: animegan2-pytorch (Bryan Lee, MIT). 예시 사진: Stéfan van der Walt (CC0).</p></footer>
+<footer><p>변환은 이 기기 안에서만 해요. 사진은 어디에도 전송되지 않아요.</p><p>AI로 만든 그림이에요. 변환 모델: animegan2-pytorch (Bryan Lee, MIT). 예시 그림: Gemini.</p></footer>
 </main>
 <script>
 {
 const $=i=>document.getElementById(i), art=$('art'), photo=$('photo'), split=$('split');
 const sets={
-  model:[['people','인물·동물'],['scenery','풍경·음식']],
-  mood:[['none','그대로'],['summer','맑은 여름'],['sunset','노을'],['rain','비 오는 밤'],['forest','숲속']],
+  model:[['scenery','풍경·실내·음식'],['people','인물·동물']],
+  mood:[['tale','따뜻한 동화'],['none','그대로'],['summer','맑은 여름'],['sunset','노을'],['rain','비 오는 밤'],['forest','숲속']],
   size:[['448','빠르게'],['576','보통'],['832','선명하게']]
 };
 // 분위기: 채도, 밝기, 대비, [곱하는 색], [그림자에 더하는 색]
 const moods={none:[1,1,1,[1,1,1],[0,0,0]],summer:[1.35,1.08,1.04,[1,1.02,1.03],[4,10,14]],sunset:[1.08,.97,1.02,[1.08,.97,.84],[18,4,16]],rain:[.8,.66,1.08,[.78,.95,1.12],[4,14,26]],forest:[1.2,.96,1.03,[.92,1.08,.9],[2,14,8]]};
-const pick={model:'people',mood:'none',size:'448'};
-let cpu=false,worker,src=null,raw=null,lite=false,urls=[],tick,run=0,name='sample';
+const pick={model:'scenery',mood:'tale',size:'448'};
+let cpu=false,worker,src=null,raw=null,orig=null,lite=false,urls=[],tick,run=0,name='sample';
 
 const show=v=>{split.value=v;art.style.clipPath=`inset(0 ${100-v}% 0 0)`;$('edge').style.left=v+'%';$('edge').hidden=v<1||v>99};
 split.oninput=()=>show(+split.value);show(50);
@@ -73,7 +73,7 @@ for(const k in sets){
   $(k).innerHTML=sets[k].map(([v,t])=>`<button id="${k}-${v}" data-v="${v}" aria-pressed="${pick[k]===v}">${t}</button>`).join('');
   $(k).onclick=e=>{const b=e.target.closest('button');if(!b||pick[k]===b.dataset.v)return;
     pick[k]=b.dataset.v;for(const o of $(k).children)o.setAttribute('aria-pressed',o===b);
-    if(k==='mood'){if(raw)grade()}else if(src)convert();else sample()};
+    if(k==='mood'){if(raw)grade();else if(!src)sample()}else if(src)convert();else sample()};
 }
 function toUrl(canvas,q){return new Promise(r=>canvas.toBlob(b=>{const u=URL.createObjectURL(b);urls.push(u);r(u)},'image/jpeg',q))}
 function idle(){active=false;clearInterval(tick);$('busy').hidden=true}
@@ -86,11 +86,11 @@ async function open(file){
   try{await im.decode()}catch{URL.revokeObjectURL(u);return fail('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.')}
   src=im;name='photo';convert();
 }
-async function sample(){const im=new Image();im.src='sample.jpg';await im.decode();src=im;convert()}
+async function sample(){const im=new Image();im.src='cafe.jpg';await im.decode();src=im;convert()}
 for(const i of ['cam','album'])$(i).onchange=e=>{open(e.target.files[0]);e.target.value=''};
 
 try{cpu=localStorage.getItem('cpu')==='1'}catch{}
-function make(){return new Worker('worker.js?v=3',{name:cpu?'cpu':'auto'})}
+function make(){return new Worker('worker.js?v=4',{name:cpu?'cpu':'auto'})}
 // GPU가 너무 오래 걸리면 CPU로 바꾼다
 let guard,active=false;
 function watch(d){
@@ -126,6 +126,7 @@ async function convert(){
     if(d.type==='error'){console.error('convert:',d.message);worker.terminate();worker=null;fail('변환하지 못했어요. ‘빠르게’로 바꿔 다시 해 주세요.')}
     if(d.type==='done'){lite=!!d.lite;if(lite)console.warn('lite:',d.lite);console.info('ms',d.ms);raw=new ImageData(d.out,w,h);idle();grade()}
   };
+  orig=x.getImageData(0,0,w,h).data;
   worker.postMessage({id,model:pick.model,w,h,px:x.getImageData(0,0,w,h).data});
 }
 
@@ -136,13 +137,37 @@ async function sketch(px,w,h,id){
   art.src=u;show(100);$('msg').textContent='먼저 밑그림을 보여드려요. 곧 AI 그림으로 바뀌어요.';
 }
 
+// 카페 사진과 목표 그림을 비교해 구한 색 변환: [1,r,g,b,rr,gg,bb,rg,rb,gb] 의 계수
+const tone=[[0.0223,1.0208,-0.0718,0.2647,0.029,0.1724,0.2406,-0.0281,-0.5611,-0.0993],[-0.0022,0.232,0.9894,0.1917,0.0382,-0.2181,0.2044,-0.1921,-0.2308,-0.0375],[-0.1021,0.0777,0.2413,1.4592,0.0395,-0.0592,-0.1919,0.0267,-0.3092,-0.2897]];
+function blur(L,w,h,R){
+  const pass=(a,n,m,sx,sy)=>{const o=new Float32Array(a.length);for(let y=0;y<m;y++){let t=0;const at=i=>a[y*sy+Math.max(0,Math.min(n-1,i))*sx];
+    for(let i=-R;i<=R;i++)t+=at(i);for(let x=0;x<n;x++){o[y*sy+x*sx]=t/(2*R+1);t+=at(x+R+1)-at(x-R)}}return o};
+  return pass(pass(L,w,h,1,w),h,w,w,1);
+}
+// AI가 뭉갠 디테일을 원본에서 되살리고 따뜻한 색으로 바꾼다
+function tale(img){
+  const {width:w,height:h,data:p}=img,n=w*h,L=new Float32Array(n),o=new ImageData(w,h),q=o.data;
+  for(let i=0;i<n;i++)L[i]=.3*orig[i*4]+.59*orig[i*4+1]+.11*orig[i*4+2];
+  const B=blur(L,w,h,Math.max(2,Math.round(Math.max(w,h)/190))),k=pick.model==='people'?.4:.9;
+  for(let i=0;i<n;i++){
+    const t=i*4,d=(L[i]-B[i])*k,r=(p[t]+d)/255,g=(p[t+1]+d)/255,b=(p[t+2]+d)/255,f=[1,r,g,b,r*r,g*g,b*b,r*g,r*b,g*b];
+    const c=tone.map(m=>{let v=0;for(let j=0;j<10;j++)v+=m[j]*f[j];return Math.max(0,Math.min(1,v))*255}),l=.3*c[0]+.59*c[1]+.11*c[2];
+    for(let j=0;j<3;j++)q[t+j]=l+(c[j]-l)*1.18;q[t+3]=255;
+  }
+  return o;
+}
+
 async function grade(){
+  if(pick.mood==='tale')return finish(tale(raw),raw);
   const [sat,br,con,mul,add]=moods[pick.mood],from=raw,p=raw.data,o=new ImageData(raw.width,raw.height),q=o.data;
   for(let i=0;i<p.length;i+=4){
     const l=.3*p[i]+.59*p[i+1]+.11*p[i+2],sh=1-l/255;
     for(let k=0;k<3;k++){const v=(l+(p[i+k]-l)*sat)*br*mul[k]+add[k]*sh;q[i+k]=(v-128)*con+128}
     q[i+3]=255;
   }
+  finish(o,from);
+}
+async function finish(o,from){
   const c=document.createElement('canvas');c.width=o.width;c.height=o.height;c.getContext('2d').putImageData(o,0,0);
   const u=await toUrl(c,.94);if(raw!==from)return;
   art.src=u;show(100);$('out').hidden=false;$('msg').textContent=lite?'AI 모델을 받지 못해 간이 필터로 그렸어요. 실제 AI 결과보다 단순해요.':'AI 그림이 완성됐어요. 막대를 움직여 원본과 비교해 보세요.';
