@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>그림 카메라</title>
+<meta name="claude:search" content="사진을 찍거나 고르면 손그림 애니메이션풍 일러스트로 바꿔 주는 카메라 웹앱. 인물과 풍경 그림체, 여름·노을·밤비·숲속 분위기를 고르고 원본과 비교한다. 짙은 초록 바탕의 휴대폰용 화면. Photo to anime illustration camera filter.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
+<style>
+:root{--bg:#103b35;--deep:#0a2925;--ink:#fbf6e6;--soft:#b9d3c6;--sky:#8fd6dc;--red:#e8513a;--line:#2f6258}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:16px/1.55 "Gowun Dodum","Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-x:clip}
+main{max-width:520px;margin:auto;padding:16px 16px 32px}
+h1{font:400 32px/1.05 Jua,"Apple SD Gothic Neo",sans-serif;margin:0}
+button,.pick{font:inherit;color:inherit;min-height:44px;border-radius:12px;border:1px solid var(--line);background:none;cursor:pointer}
+:focus-visible,.pick:focus-within{outline:3px solid var(--sky);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
+header span{color:var(--soft);font-size:14px}
+#stage{position:relative;background:var(--deep);border-radius:16px;overflow:hidden;line-height:0}
+#stage img{width:100%;display:block}
+#art{position:absolute;inset:0;height:100%;-webkit-touch-callout:default}
+#edge{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--ink);pointer-events:none}
+#busy{position:absolute;inset:auto 0 0;background:var(--deep);padding:12px 16px;line-height:1.4}
+#bar{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--sky)}
+#cmp{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;min-height:44px;font-size:14px;color:var(--soft)}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--sky)}
+#msg{margin:0;min-height:24px;font-size:14px;color:var(--soft)}
+</style>
+<header><h1>그림 카메라</h1><span>찍으면 그림이 돼요</span></header>
+<div id="stage"><img id="photo" src="sample.jpg" alt="원본 사진"><img id="art" src="sample-art.jpg" alt="그림으로 바뀐 사진"><div id="edge"></div>
+<div id="busy" hidden><span id="step" aria-live="polite"></span> <span id="sec"></span><div id="bar"><i></i></div></div></div>
+<label id="cmp" for="split"><span>원본</span><input type="range" id="split" min="0" max="100" value="50" aria-label="원본과 그림 비교"><span>그림</span></label>
+<p id="msg" aria-live="polite">예시 사진이에요. 아래에서 직접 찍어 보세요.</p>
+<style>
+#act{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;margin:10px 0 20px}
+.pick{position:relative;display:grid;place-items:center;min-height:56px;font-size:18px}
+.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+#shoot{background:var(--red);border-color:var(--red);color:#fff;font-family:Jua,sans-serif;font-size:21px}
+fieldset{border:0;padding:0;margin:0 0 16px}legend{padding:0;margin-bottom:6px;color:var(--soft);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row button{padding:0 14px;flex:1 0 auto}
+.row button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--deep)}
+#out{display:grid;gap:8px;margin-bottom:16px}#save{background:var(--sky);border-color:var(--sky);color:var(--deep);width:100%}
+footer{border-top:1px solid var(--line);padding-top:12px;color:var(--soft);font-size:14px}footer p{margin:0 0 6px}
+</style>
+<div id="act"><label class="pick" id="shoot">사진 찍기<input type="file" id="cam" accept="image/*" capture="environment"></label>
+<label class="pick">앨범<input type="file" id="album" accept="image/*"></label></div>
+<div id="out" hidden><button id="save" hidden>그림 저장하기</button><span id="hold" style="font-size:14px;color:var(--soft)">그림을 길게 누르면 저장할 수 있어요.</span></div>
+<fieldset><legend>그림체</legend><div class="row" id="model"></div></fieldset>
+<fieldset><legend>분위기</legend><div class="row" id="mood"></div></fieldset>
+<fieldset><legend>크기</legend><div class="row" id="size"></div></fieldset>
+<footer><p>변환은 이 기기 안에서만 해요. 사진은 어디에도 전송되지 않아요.</p><p>AI로 만든 그림이에요. 변환 모델: animegan2-pytorch (Bryan Lee, MIT). 예시 사진: Stéfan van der Walt (CC0).</p></footer>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i), art=$('art'), photo=$('photo'), split=$('split');
+const sets={
+  model:[['people','인물·동물'],['scenery','풍경·음식']],
+  mood:[['none','그대로'],['summer','맑은 여름'],['sunset','노을'],['rain','비 오는 밤'],['forest','숲속']],
+  size:[['576','빠르게'],['832','선명하게']]
+};
+// 분위기: 채도, 밝기, 대비, [곱하는 색], [그림자에 더하는 색]
+const moods={none:[1,1,1,[1,1,1],[0,0,0]],summer:[1.35,1.08,1.04,[1,1.02,1.03],[4,10,14]],sunset:[1.08,.97,1.02,[1.08,.97,.84],[18,4,16]],rain:[.8,.66,1.08,[.78,.95,1.12],[4,14,26]],forest:[1.2,.96,1.03,[.92,1.08,.9],[2,14,8]]};
+const pick={model:'people',mood:'none',size:'576'};
+let worker,src=null,raw=null,lite=false,urls=[],tick,run=0,name='sample';
+
+const show=v=>{split.value=v;art.style.clipPath=`inset(0 ${100-v}% 0 0)`;$('edge').style.left=v+'%';$('edge').hidden=v<1||v>99};
+split.oninput=()=>show(+split.value);show(50);
+
+for(const k in sets){
+  $(k).innerHTML=sets[k].map(([v,t])=>`<button id="${k}-${v}" data-v="${v}" aria-pressed="${pick[k]===v}">${t}</button>`).join('');
+  $(k).onclick=e=>{const b=e.target.closest('button');if(!b||pick[k]===b.dataset.v)return;
+    pick[k]=b.dataset.v;for(const o of $(k).children)o.setAttribute('aria-pressed',o===b);
+    if(k==='mood'){if(raw)grade()}else if(src)convert();else sample()};
+}
+function toUrl(canvas,q){return new Promise(r=>canvas.toBlob(b=>{const u=URL.createObjectURL(b);urls.push(u);r(u)},'image/jpeg',q))}
+function idle(){clearInterval(tick);$('busy').hidden=true}
+function fail(t){idle();$('msg').textContent=t}
+
+async function open(file){
+  if(!file)return;
+  const u=URL.createObjectURL(file),im=new Image();
+  im.src=u;
+  try{await im.decode()}catch{URL.revokeObjectURL(u);return fail('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.')}
+  src=im;name='photo';convert();
+}
+async function sample(){const im=new Image();im.src='sample.jpg';await im.decode();src=im;convert()}
+for(const i of ['cam','album'])$(i).onchange=e=>{open(e.target.files[0]);e.target.value=''};
+
+async function convert(){
+  const id=++run,max=+pick.size,s=Math.min(1,max/Math.max(src.naturalWidth,src.naturalHeight));
+  const r=v=>Math.max(256,Math.round(v*s/32)*32),w=r(src.naturalWidth),h=r(src.naturalHeight);
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(src,0,0,w,h);
+  const old=urls;urls=[];photo.src=await toUrl(c,.92);if(id!==run)return;
+  raw=null;show(0);old.forEach(URL.revokeObjectURL);$('out').hidden=true;$('msg').textContent='';
+  $('busy').hidden=false;$('step').textContent='준비하는 중';$('sec').textContent='';const bar=$('bar').firstChild;bar.style.width='0';
+  clearInterval(tick);
+  if(worker&&worker.busy){worker.terminate();worker=null}
+  try{worker=worker||new Worker('worker.js')}catch{return fail('이 브라우저에서는 변환할 수 없어요. 크롬이나 사파리에서 열어 주세요.')}
+  worker.busy=true;
+  worker.onerror=e=>{console.error('worker:',e.message,e.filename,e.lineno);worker=null;fail('변환을 시작하지 못했어요. 새로고침한 뒤 다시 해 주세요.')};
+  worker.onmessage=({data:d})=>{
+    if(d.type==='load'){$('step').textContent='그림 도구 받는 중';$('sec').textContent=(d.got/1e6).toFixed(1)+' / 8.7MB';bar.style.width=Math.min(100,d.got/86965)+'%'}
+    if(d.type==='prepare'){$('step').textContent='붓을 준비하는 중';$('sec').textContent=''}
+    if(d.type==='draw'){const t=Date.now();$('step').textContent='그리는 중';bar.style.width='0';
+      tick=setInterval(()=>{const e=(Date.now()-t)/1000;$('sec').textContent=Math.round(e)+'초';bar.style.width=95*(1-Math.exp(-e/8))+'%'},250)}
+    if(d.type==='error'){console.error('convert:',d.message);worker.terminate();worker=null;fail('변환하지 못했어요. ‘빠르게’로 바꿔 다시 해 주세요.')}
+    if(d.type==='done'){worker.busy=false;if(id!==run)return;lite=!!d.lite;if(lite)console.warn('lite:',d.lite);raw=new ImageData(d.out,w,h);idle();grade()}
+  };
+  worker.postMessage({model:pick.model,w,h,px:x.getImageData(0,0,w,h).data});
+}
+
+async function grade(){
+  const [sat,br,con,mul,add]=moods[pick.mood],from=raw,p=raw.data,o=new ImageData(raw.width,raw.height),q=o.data;
+  for(let i=0;i<p.length;i+=4){
+    const l=.3*p[i]+.59*p[i+1]+.11*p[i+2],sh=1-l/255;
+    for(let k=0;k<3;k++){const v=(l+(p[i+k]-l)*sat)*br*mul[k]+add[k]*sh;q[i+k]=(v-128)*con+128}
+    q[i+3]=255;
+  }
+  const c=document.createElement('canvas');c.width=o.width;c.height=o.height;c.getContext('2d').putImageData(o,0,0);
+  const u=await toUrl(c,.94);if(raw!==from)return;
+  art.src=u;show(100);$('out').hidden=false;$('msg').textContent=lite?'AI 모델을 받지 못해 간이 필터로 그렸어요. 실제 AI 결과보다 단순해요.':'AI 그림이 완성됐어요. 막대를 움직여 원본과 비교해 보세요.';
+}
+
+window.claude?.use?.('downloads').then(d=>{if(!d)return;$('save').hidden=false;$('hold').hidden=true;
+  $('save').onclick=async()=>{try{await d.save({filename:'그림카메라-'+Date.now()+'.jpg',data:await(await fetch(art.src)).blob()})}catch{$('hold').hidden=false}}}).catch(()=>{});
+}
+</script></body></html>
