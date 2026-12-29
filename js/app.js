@@ -5,9 +5,9 @@ const sets={
   face:[['big','눈 크게'],['char','눈 아주 크게'],['plain','원래 비율']],
   body:[['slim','날씬하게'],['same','그대로']],
   mood:[['tale','따뜻한 동화'],['none','그대로'],['summer','맑은 여름'],['sunset','노을'],['rain','비 오는 밤'],['forest','숲속']],
-  size:[['640','빠르게'],['768','보통'],['1024','선명하게']]
+  size:[['640','빠르게'],['1024','선명하게'],['1280','아주 선명하게']]
 };
-const pick={face:'big',body:'slim',mood:'tale',size:'640'};
+const pick={face:'big',body:'slim',mood:'tale',size:'1024'};
 let worker,src=null,raw=null,count=0,engine='model',urls=[],tick,run=0;
 
 // a: 그림이 보이는 비율. 왼쪽은 원본, 오른쪽은 그림
@@ -49,7 +49,7 @@ function make(){
 }
 let size;
 async function convert(){
-  const id=++run,L=Math.max(src.naturalWidth,src.naturalHeight),k=Math.min(1,1600/L),W=Math.round(src.naturalWidth*k),H=Math.round(src.naturalHeight*k),q=pick.size/Math.max(W,H);
+  const id=++run,L=Math.max(src.naturalWidth,src.naturalHeight),k=Math.min(1,1600/L),W=Math.round(src.naturalWidth*k),H=Math.round(src.naturalHeight*k),q=Math.min(1.25,pick.size/Math.max(W,H));
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(src,0,0,W,H);
   const old=urls;urls=[];photo.src=await toUrl(c,.92);if(id!==run)return;
   const r=v=>Math.max(256,Math.round(v*q/32)*32);size={w:r(W),h:r(H)};

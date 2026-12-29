@@ -32,15 +32,17 @@ async function work({ warm, id, px, W, H, w, h, look, body }) {
 
 // 전체를 그린 다음, 얼굴마다 크게 잘라 따로 그려서 제자리에 붙인다
 async function render(photo, found, w, h, draw, filter) {
-  const small = crop(photo, 0, 0, photo.w, photo.h, w, h), out = matchColor(await draw(small), small, filter ? .3 : .85);
+  const small = crop(photo, 0, 0, photo.w, photo.h, w, h), detail = filter ? .4 : .85;
+  const out = restoreDetail(matchColor(await draw(small), small, filter ? .3 : .85), small, detail);
   let scene = 0;
   for (let i = 0; i < small.d.length; i += 3) scene += luma(small.d, i);
   scene /= w * h;
   const k = w / photo.w, ky = h / photo.h;
   for (const f of found) {
-    const { cx, cy, S, turn } = align(f), n = filter ? clamp(Math.round(S * k), 64, 512) : 512;
-    const { input, ref } = relight(cropTurned(photo, cx, cy, S, turn, n), scene);
-    pasteTurned(out, matchColor(await draw(input), ref, .85), cx * k, cy * ky, S * k, turn);
+    const { cx, cy, S, turn } = align(f), big = S * k, n = filter ? clamp(Math.round(big), 64, 512) : clamp(Math.round(big / 32) * 32, 512, 768);
+    const { input, ref, gamma } = relight(cropTurned(photo, cx, cy, S, turn, n), scene);
+    if (big > 460 && gamma === 1 && Math.abs(turn) < .3) continue;   // 이미 크고 또렷하게 그려진 얼굴
+    pasteTurned(out, restoreDetail(matchColor(await draw(input), ref, .85), ref, detail), cx * k, cy * ky, S * k, turn);
   }
   return out;
 }

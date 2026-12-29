@@ -36,12 +36,12 @@ function paper(c,x){
     y.putImageData(d,0,0);x.save();x.globalCompositeOperation=op;x.globalAlpha=alpha;x.imageSmoothingQuality='high';x.drawImage(s,0,0,c.width,c.height);x.restore();
   };
   layer(c.width>>6||1,c.height>>6||1,120,'soft-light',.13);
-  layer(c.width>>1,c.height>>1,190,'multiply',.12);
+  layer(c.width>>1,c.height>>1,190,'multiply',.06);
 }
 
 function finish(img,mood){
   const o=new ImageData(new Uint8ClampedArray(img.data),img.width,img.height),c=document.createElement('canvas'),x=c.getContext('2d');
   c.width=o.width;c.height=o.height;tint(o.data,mood);x.putImageData(o,0,0);
-  glow(c,x,mood==='rain'?.7:.42);paper(c,x);
+  glow(c,x,mood==='rain'?.6:.3);paper(c,x);
   return c;
 }

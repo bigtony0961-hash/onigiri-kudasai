@@ -65,3 +65,11 @@ function matchColor(o, ref, amount) {
   for (let i = 0; i < o.d.length; i++) o.d[i] += amount * (a[i] - b[i]);
   return o;
 }
+// AI가 뭉갠 머리카락, 눈, 옷 주름의 가는 결을 기준 사진에서 되살린다
+function restoreDetail(o, ref, amount) {
+  const n = o.w * o.h, R = Math.max(1, Math.round(Math.max(o.w, o.h) / 300)), g = { w: o.w, h: o.h, d: new Float32Array(n * 3) };
+  for (let i = 0; i < n * 3; i += 3) g.d[i] = luma(ref.d, i);
+  const b = blur(g, R);
+  for (let i = 0; i < n * 3; i += 3) { const v = clamp(g.d[i] - b[i], -28, 28) * amount; o.d[i] += v; o.d[i + 1] += v; o.d[i + 2] += v; }
+  return o;
+}
