@@ -19,7 +19,7 @@ js/post.js             후처리: 따뜻한 색, 빛 번짐, 종이 질감
 js/ort.wasm.min.js     onnxruntime-web 1.20.1
 models/anime.part0.bin, anime.part1.bin   AnimeGANv3 (ONNX를 둘로 나눈 것)
 models/face.bin        YuNet 얼굴 찾기 (ONNX)
-assets/                아이콘과 예시 사진
+assets/                아이콘, 하늘과 풀밭 그림, 예시 사진
 ```
 
 ## 실행
@@ -41,6 +41,8 @@ ONNX 파일을 `models/`에 넣고 `js/model.js`의 파일 이름을 고칩니�
 |---|---|
 | 역광 보정 세기 | `js/face.js`의 `goal`, `gamma` |
 | 필터의 윤곽선, 색 단계 | `js/fallback.js`의 `line`, `steps` |
+| 화질과 속도 | `js/app.js`의 `quality` |
+| 하늘, 풀, 그늘 색 | `js/post.js`의 `fresh` |
 | 빛 번짐, 종이 질감 | `js/post.js`의 `glow`, `paper` |
 
 AnimeGANv3 모델은 비상업적 용도로만 쓸 수 있습니다. `THIRD_PARTY_LICENSES.txt`를 확인하세요.
