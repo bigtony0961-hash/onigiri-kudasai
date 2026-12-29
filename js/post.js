@@ -4,13 +4,21 @@ const moods={none:[1,1,1,[1,1,1],[0,0,0]],summer:[1.35,1.08,1.04,[1,1.02,1.03],[
 // '따뜻한 동화' 색 변환: [1,r,g,b,rr,gg,bb,rg,rb,gb] 의 계수
 const tone=[[0.0337,0.8861,-0.0662,0.1573,0.0237,0.0496,0.2081,-0.0416,-0.1851,0.0368],[0.0376,0.0337,1.0118,0.0219,-0.0055,-0.0453,0.1034,-0.0592,-0.0657,0.0226],[0.0295,0.056,0.1294,0.8945,-0.003,0.041,-0.058,0.0331,-0.0729,-0.0519]];
 
+// 맑은 애니메이션 배경 같은 색: 그늘은 밝고 푸르게, 풀은 싱그러운 초록, 하늘은 청록, 밝은 곳은 크림색
+function fresh(c,l){
+  const t=l/255,lift=26*(1-t)*(1-t)*Math.min(1,t*6),hi=Math.max(c[0],c[1],c[2]),lo=Math.min(c[0],c[1],c[2]),s=hi?(hi-lo)/hi:0;
+  const vivid=1.16+.3*(1-s)*Math.min(1,s*5),green=Math.max(0,Math.min(1,(c[1]-Math.max(c[0]*.94,c[2]*1.05))/28)),blue=Math.max(0,Math.min(1,(c[2]-c[0]-14)/50));
+  const m=[l+(c[0]-l)*vivid,l+(c[1]-l)*vivid,l+(c[2]-l)*vivid];
+  c[0]=m[0]*(1.03-.06*green-.1*blue)+lift*.75;c[1]=m[1]*(1.02+.09*green+.05*blue)+lift;c[2]=m[2]*(.97-.1*green+.03*blue)+lift*.95;
+}
+
 function tint(p,mood){
   const tale=mood==='tale',[sat,br,con,mul,add]=moods[tale?'none':mood];
   for(let i=0;i<p.length;i+=4){
     if(tale){
       const r=p[i]/255,g=p[i+1]/255,b=p[i+2]/255,f=[1,r,g,b,r*r,g*g,b*b,r*g,r*b,g*b],c=[0,0,0];
       for(let k=0;k<3;k++){let v=0;for(let j=0;j<10;j++)v+=tone[k][j]*f[j];c[k]=Math.max(0,Math.min(1,v))*255}
-      const l=.3*c[0]+.59*c[1]+.11*c[2];for(let k=0;k<3;k++)p[i+k]=(l+(c[k]-l)*1.15)*[1.025,1.005,.965][k];
+      const l=.3*c[0]+.59*c[1]+.11*c[2];fresh(c,l);for(let k=0;k<3;k++)p[i+k]=c[k];
     }else{
       const l=.3*p[i]+.59*p[i+1]+.11*p[i+2],sh=1-l/255;
       const v=[0,1,2].map(k=>((l+(p[i+k]-l)*sat)*br*mul[k]+add[k]*sh-128)*con+128);for(let k=0;k<3;k++)p[i+k]=v[k];

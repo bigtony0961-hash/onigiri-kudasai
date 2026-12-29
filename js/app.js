@@ -2,11 +2,10 @@
 {
 const $=i=>document.getElementById(i),art=$('art'),photo=$('photo'),split=$('split');
 const sets={
-  face:[['big','눈 크게'],['char','눈 아주 크게'],['plain','원래 비율']],
-  mood:[['tale','따뜻한 동화'],['none','그대로'],['summer','맑은 여름'],['sunset','노을'],['rain','비 오는 밤'],['forest','숲속']],
-  size:[['640','빠르게'],['1024','선명하게'],['1280','아주 선명하게']]
+  mood:[['tale','따뜻한 동화'],['none','그대로'],['summer','맑은 여름'],['sunset','노을'],['rain','비 오는 밤'],['forest','숲속']]
 };
-const pick={face:'big',mood:'tale',size:'1024'};
+const pick={mood:'tale'};
+const quality=1024; // 그림의 긴 쪽 크기. 줄이면 빨라지고 키우면 또렷해진다
 let worker,src=null,raw=null,count=0,engine='model',urls=[],tick,run=0;
 
 // a: 그림이 보이는 비율. 왼쪽은 원본, 오른쪽은 그림
@@ -17,7 +16,7 @@ for(const k in sets){
   $(k).innerHTML=sets[k].map(([v,t])=>`<button id="${k}-${v}" data-v="${v}" aria-pressed="${pick[k]===v}">${t}</button>`).join('');
   $(k).onclick=e=>{const b=e.target.closest('button');if(!b||pick[k]===b.dataset.v)return;
     pick[k]=b.dataset.v;for(const o of $(k).children)o.setAttribute('aria-pressed',o===b);
-    if(k==='mood'&&raw)grade();else if(src&&!(k==='face'&&raw&&!count))convert();else if(!src)sample()};
+    if(raw)grade();else if(!src)sample()};
 }
 const toUrl=(c,q)=>new Promise(r=>c.toBlob(b=>{const u=URL.createObjectURL(b);urls.push(u);r(u)},'image/jpeg',q));
 function idle(){clearInterval(tick);$('busy').hidden=true}
@@ -39,7 +38,7 @@ function make(){
     const bar=$('bar').firstChild;
     if(d.type==='ready')return console.info('ready',d.error||d.threads);
     if(d.type==='load'){if(!$('busy').hidden){$('step').textContent='그림 도구 받는 중';$('sec').textContent=(d.got/1e6).toFixed(1)+' / 7.0MB';bar.style.width=Math.min(100,d.got/69716)+'%'}return}
-    if(d.type==='error'){console.error(d.message);if(d.id===run)fail('변환하지 못했어요. ‘빠르게’로 바꿔 다시 해 주세요.');return}
+    if(d.type==='error'){console.error(d.message);if(d.id===run)fail('변환하지 못했어요. 다른 사진으로 해 주세요.');return}
     if(d.id!==run)return;
     if(d.type==='draw'){const t=Date.now();$('step').textContent='그리는 중';bar.style.width='0';clearInterval(tick);tick=setInterval(()=>{const e=(Date.now()-t)/1000;$('sec').textContent=Math.round(e)+'초';bar.style.width=95*(1-Math.exp(-e/6))+'%'},250)}
     if(d.type==='faces'&&d.n)$('step').textContent='얼굴 '+d.n+'명을 찾아 그리는 중';
@@ -48,19 +47,19 @@ function make(){
 }
 let size;
 async function convert(){
-  const id=++run,L=Math.max(src.naturalWidth,src.naturalHeight),k=Math.min(1,1600/L),W=Math.round(src.naturalWidth*k),H=Math.round(src.naturalHeight*k),q=Math.min(1.25,pick.size/Math.max(W,H));
+  const id=++run,L=Math.max(src.naturalWidth,src.naturalHeight),k=Math.min(1,1600/L),W=Math.round(src.naturalWidth*k),H=Math.round(src.naturalHeight*k),q=Math.min(1.25,quality/Math.max(W,H));
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(src,0,0,W,H);
   const old=urls;urls=[];photo.src=await toUrl(c,.92);if(id!==run)return;
   const r=v=>Math.max(256,Math.round(v*q/32)*32);size={w:r(W),h:r(H)};
-  raw=null;show(0);old.forEach(URL.revokeObjectURL);$('out').hidden=true;$('msg').textContent='';
+  raw=null;show(0);old.forEach(URL.revokeObjectURL);$('out').hidden=true;$('save').disabled=true;$('msg').textContent='';
   $('busy').hidden=false;$('step').textContent='준비하는 중';$('sec').textContent='';$('bar').firstChild.style.width='0';clearInterval(tick);
   if(!worker)make();
-  const px=x.getImageData(0,0,W,H).data;worker.postMessage({id,px,W,H,...size,look:pick.face},[px.buffer]);
+  const px=x.getImageData(0,0,W,H).data;worker.postMessage({id,px,W,H,...size,look:'big'},[px.buffer]);
 }
 
 async function grade(){
   const from=raw,u=await toUrl(finish(raw,pick.mood),.95);if(raw!==from)return;
-  art.src=u;show(100);$('out').hidden=false;$('hold').textContent='';
+  art.src=u;show(100);$('out').hidden=false;$('save').disabled=false;$('hold').textContent='';
   $('msg').textContent=engine==='model'?'완성됐어요. 막대를 움직여 원본과 비교해 보세요.':'AI 모델을 쓸 수 없어 기본 필터로 그렸어요.';
 }
 
