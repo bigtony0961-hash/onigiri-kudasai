@@ -90,11 +90,11 @@ async function sample(){const im=new Image();im.src='sample.jpg';await im.decode
 for(const i of ['cam','album'])$(i).onchange=e=>{open(e.target.files[0]);e.target.value=''};
 
 try{cpu=localStorage.getItem('cpu')==='1'}catch{}
-function make(){return new Worker('worker.js?v=2',{name:cpu?'cpu':'auto'})}
+function make(){return new Worker('worker.js?v=3',{name:cpu?'cpu':'auto'})}
 // GPU가 너무 오래 걸리면 CPU로 바꾼다
 let guard,active=false;
 function watch(d){
-  if(d.type==='load')return;
+  if(d.type==='load'||d.type==='preview')return;
   clearTimeout(guard);
   if(d.gpu&&(d.type==='prepare'||d.type==='draw'))guard=setTimeout(()=>{
     console.info('gpu slow');cpu=true;try{localStorage.setItem('cpu','1')}catch{}
@@ -117,6 +117,7 @@ async function convert(){
   worker.onerror=e=>{console.error('worker:',e.message,e.filename,e.lineno);worker=null;fail('변환을 시작하지 못했어요. 새로고침한 뒤 다시 해 주세요.')};
   worker.onmessage=({data:d})=>{
     watch(d);if(d.type==='ready')return;if(d.type==='done'&&d.id!==id)return;
+    if(d.type==='preview'){if(d.id===id)sketch(d.out,w,h,id);return}
     if(d.type==='load'){$('step').textContent='그림 도구 받는 중';$('sec').textContent=(d.got/1e6).toFixed(1)+' / 8.7MB';bar.style.width=Math.min(100,d.got/86965)+'%'}
     if(d.type==='prepare'){$('step').textContent='붓을 준비하는 중';$('sec').textContent=''}
     if(d.type==='draw'){const t=Date.now();$('step').textContent='그리는 중';bar.style.width='0';
@@ -126,6 +127,13 @@ async function convert(){
     if(d.type==='done'){lite=!!d.lite;if(lite)console.warn('lite:',d.lite);console.info('ms',d.ms);raw=new ImageData(d.out,w,h);idle();grade()}
   };
   worker.postMessage({id,model:pick.model,w,h,px:x.getImageData(0,0,w,h).data});
+}
+
+// AI가 그리는 동안 보여 줄 밑그림
+async function sketch(px,w,h,id){
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').putImageData(new ImageData(px,w,h),0,0);
+  const u=await toUrl(c,.9);if(id!==run||raw)return;
+  art.src=u;show(100);$('msg').textContent='먼저 밑그림을 보여드려요. 곧 AI 그림으로 바뀌어요.';
 }
 
 async function grade(){

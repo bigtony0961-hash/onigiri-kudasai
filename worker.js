@@ -80,6 +80,8 @@ function paint(s, w, h) {
 onmessage = async ({ data: { warm, id, model: name, w, h, px } }) => {
   if (warm) return load(warm).then(async () => postMessage({ type: 'ready', ep: await engine, threads: ort.env.wasm.numThreads }), e => postMessage({ type: 'ready', ep: 'none', message: String(e) }));
   try {
+    const sketch = paint(px, w, h);
+    postMessage({ type: 'preview', id, out: sketch }, [sketch.buffer]);
     let session;
     try { session = await load(name); }
     catch (e) {
