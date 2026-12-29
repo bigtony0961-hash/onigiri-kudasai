@@ -1,0 +1,69 @@
+// 1단계 전처리: 얼굴 찾기, 기울기 맞춤, 역광 보정
+async function faces(im) {
+  const N = 640, k = N / Math.max(im.w, im.h), w = Math.round(im.w * k), h = Math.round(im.h * k), s = crop(im, 0, 0, im.w, im.h, w, h);
+  const x = new Float32Array(3 * N * N);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (let c = 0; c < 3; c++) x[(2 - c) * N * N + j * N + i] = s.d[(j * w + i) * 3 + c];
+  const r = await (await faceModel()).run({ input: new ort.Tensor('float32', x, [1, 3, N, N]) }), all = [];
+  for (const st of [8, 16, 32]) {
+    const n = N / st, c = r['cls_' + st].data, o = r['obj_' + st].data, b = r['bbox_' + st].data, p = r['kps_' + st].data;
+    for (let i = 0; i < n * n; i++) {
+      const score = Math.sqrt(clamp(c[i], 0, 1) * clamp(o[i], 0, 1));
+      if (score < .7) continue;
+      const cx = i % n, cy = i / n | 0, fw = Math.exp(b[i * 4 + 2]) * st / k, fh = Math.exp(b[i * 4 + 3]) * st / k;
+      all.push({ score, x: (cx + b[i * 4]) * st / k, y: (cy + b[i * 4 + 1]) * st / k, w: fw, h: fh, p: Array.from({ length: 5 }, (_, q) => [(cx + p[i * 10 + q * 2]) * st / k, (cy + p[i * 10 + q * 2 + 1]) * st / k]) });
+    }
+  }
+  const keep = [];
+  for (const f of all.sort((a, b) => b.score - a.score)) if (!keep.some(g => Math.hypot(f.x - g.x, f.y - g.y) < Math.max(f.w, g.w) * .5)) keep.push(f);
+  return keep.sort((a, b) => b.w - a.w).filter(f => f.w > Math.max(im.w, im.h) * .035).slice(0, 5);
+}
+
+// 큰 눈, 작은 코와 입, 갸름한 턱
+function character(im, fs) {
+  const o = { w: im.w, h: im.h, d: im.d.slice() }, t = [0, 0, 0];
+  for (const f of fs) {
+    const [a, b, nose, m1, m2] = f.p, ed = Math.hypot(b[0] - a[0], b[1] - a[1]), u = Math.max(ed, f.w * .42), side = clamp(ed / (f.w * .42), .3, 1);
+    const mx = (m1[0] + m2[0]) / 2, my = (m1[1] + m2[1]) / 2, s = v => 1 + (v - 1) * side;
+    const spots = [[a[0], a[1], .5, .43, s(1.62), s(1.8)], [b[0], b[1], .5, .43, s(1.62), s(1.8)], [nose[0], nose[1], .43, .37, s(.72), s(.72)], [mx, my, .69, .37, s(.76), s(.76)]];
+    const x0 = clamp(f.x - f.w | 0, 0, im.w), x1 = clamp(f.x + f.w | 0, 0, im.w), y0 = clamp(f.y - f.h | 0, 0, im.h), y1 = clamp(f.y + f.h | 0, 0, im.h);
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      let X = x, Y = y;
+      const j = clamp((y - my + u * .34) / (u * .86), 0, 1) * clamp(1 - Math.abs(y - my - u * .3) / (u * .86), 0, 1);
+      X += (X - mx) * .2 * side * j * Math.exp(-(((x - mx) / (u * 1.07)) ** 2));
+      for (const [cx, cy, rx, ry, sx, sy] of spots) {
+        const d = Math.hypot((X - cx) / (rx * u), (Y - cy) / (ry * u));
+        if (d >= 1) continue;
+        const v = 1 - d, e = v * v * (3 - 2 * v);
+        X = cx + (X - cx) * (1 + (1 / sx - 1) * e); Y = cy + (Y - cy) * (1 + (1 / sy - 1) * e);
+      }
+      if (X === x && Y === y) continue;
+      at(im, X, Y, t);
+      const k = (y * im.w + x) * 3;
+      o.d[k] = t[0]; o.d[k + 1] = t[1]; o.d[k + 2] = t[2];
+    }
+  }
+  return o;
+}
+
+// 눈 두 개를 기준으로 얼굴 중심, 크기, 기울기를 구한다
+function align(f) {
+  const [a, b] = f.p, ed = Math.hypot(b[0] - a[0], b[1] - a[1]), S = Math.max(3.43 * ed, 1.6 * Math.max(f.w, f.h));
+  let turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  if (Math.abs(turn) > 1.2) turn = 0;
+  const down = .14 * S - .28 * S;
+  return { cx: (a[0] + b[0]) / 2 - down * Math.sin(turn), cy: (a[1] + b[1]) / 2 + down * Math.cos(turn), S, turn };
+}
+
+// 얼굴이 어두우면 AI가 눈코입을 놓친다. AI에 넣을 때만 밝히고, 결과의 피부색은 원래대로 돌린다.
+// 배경보다 얼굴이 훨씬 어두운 역광 사진만 결과도 조금 밝게 남긴다
+function relight(face, sceneLight) {
+  const v = [], n = face.w;
+  for (let y = n * .38 | 0; y < n * .8; y += 3) for (let x = n * .32 | 0; x < n * .68; x += 3) v.push(luma(face.d, (y * n + x) * 3));
+  v.sort((a, b) => a - b);
+  const light = clamp(v[v.length >> 1], 8, 250), goal = 145;
+  if (light >= 120) return { input: face, ref: face, light, gamma: 1 };
+  const gamma = clamp(Math.log(goal / 255) / Math.log(light / 255), .4, 1);
+  const lit = g => ({ w: n, h: n, d: face.d.map(p => 255 * Math.pow(clamp(p, 0, 255) / 255, g)) });
+  const back = clamp((sceneLight - light - 20) / 60, 0, 1);
+  return { input: lit(gamma), ref: lit(1 - (1 - gamma) * .6 * back), light, gamma };
+}
