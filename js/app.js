@@ -3,11 +3,10 @@
 const $=i=>document.getElementById(i),art=$('art'),photo=$('photo'),split=$('split');
 const sets={
   face:[['big','눈 크게'],['char','눈 아주 크게'],['plain','원래 비율']],
-  body:[['slim','날씬하게'],['same','그대로']],
   mood:[['tale','따뜻한 동화'],['none','그대로'],['summer','맑은 여름'],['sunset','노을'],['rain','비 오는 밤'],['forest','숲속']],
   size:[['640','빠르게'],['1024','선명하게'],['1280','아주 선명하게']]
 };
-const pick={face:'big',body:'slim',mood:'tale',size:'1024'};
+const pick={face:'big',mood:'tale',size:'1024'};
 let worker,src=null,raw=null,count=0,engine='model',urls=[],tick,run=0;
 
 // a: 그림이 보이는 비율. 왼쪽은 원본, 오른쪽은 그림
@@ -18,7 +17,7 @@ for(const k in sets){
   $(k).innerHTML=sets[k].map(([v,t])=>`<button id="${k}-${v}" data-v="${v}" aria-pressed="${pick[k]===v}">${t}</button>`).join('');
   $(k).onclick=e=>{const b=e.target.closest('button');if(!b||pick[k]===b.dataset.v)return;
     pick[k]=b.dataset.v;for(const o of $(k).children)o.setAttribute('aria-pressed',o===b);
-    if(k==='mood'&&raw)grade();else if(src&&!((k==='face'||k==='body')&&raw&&!count))convert();else if(!src)sample()};
+    if(k==='mood'&&raw)grade();else if(src&&!(k==='face'&&raw&&!count))convert();else if(!src)sample()};
 }
 const toUrl=(c,q)=>new Promise(r=>c.toBlob(b=>{const u=URL.createObjectURL(b);urls.push(u);r(u)},'image/jpeg',q));
 function idle(){clearInterval(tick);$('busy').hidden=true}
@@ -56,7 +55,7 @@ async function convert(){
   raw=null;show(0);old.forEach(URL.revokeObjectURL);$('out').hidden=true;$('msg').textContent='';
   $('busy').hidden=false;$('step').textContent='준비하는 중';$('sec').textContent='';$('bar').firstChild.style.width='0';clearInterval(tick);
   if(!worker)make();
-  const px=x.getImageData(0,0,W,H).data;worker.postMessage({id,px,W,H,...size,look:pick.face,body:pick.body},[px.buffer]);
+  const px=x.getImageData(0,0,W,H).data;worker.postMessage({id,px,W,H,...size,look:pick.face},[px.buffer]);
 }
 
 async function grade(){

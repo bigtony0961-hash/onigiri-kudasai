@@ -83,27 +83,3 @@ function relight(face, sceneLight) {
   const back = clamp((sceneLight - light - 20) / 60, 0, 1);
   return { input: lit(gamma), ref: lit(1 - (1 - gamma) * .6 * back), light, gamma };
 }
-
-// 턱 아래부터 몸을 얼굴 중심선 쪽으로 모아 날씬하게 한다. 몸에서 멀어질수록 원래대로 돌아가 배경이 덜 휜다.
-// 옆에 다른 사람이 있으면 그 사람을 건드리지 않게 범위를 줄인다
-function slimBody(im, fs, amount = .2) {
-  let cur = im;
-  for (const f of fs) {
-    const [a, b, , m1, m2] = f.p, mx = (m1[0] + m2[0]) / 2, my = (m1[1] + m2[1]) / 2, ex = (a[0] + b[0]) / 2;
-    const tall = Math.max(f.h, f.w), near = Math.min(...fs.filter(g => g !== f).map(g => Math.abs(g.x - f.x)), Infinity);
-    const cx = clamp(mx + (mx - ex) * .4, f.x - f.w * .3, f.x + f.w * .3), R = Math.min(3 * tall, near * .55);
-    const left = Math.min(R, cx), right = Math.min(R, im.w - 1 - cx);   // 사진 가장자리에서는 움직임이 0이 된다
-    if (R < tall * .7) continue;
-    const o = { w: cur.w, h: cur.h, d: cur.d.slice() }, t = [0, 0, 0], y0 = Math.max(0, my + tall * .22 | 0);
-    for (let y = y0; y < im.h; y++) {
-      const k = clamp((y - y0) / (tall * .9), 0, 1), down = k * k * (3 - 2 * k) * amount;
-      for (let x = Math.max(0, Math.ceil(cx - left)); x < cx + right; x++) {
-        const side = x < cx ? left : right, v = clamp((side - Math.abs(x - cx)) / (side * .5), 0, 1);
-        at(cur, cx + (x - cx) * (1 + down * v * v * (3 - 2 * v)), y, t);
-        o.d.set(t, (y * im.w + x) * 3);
-      }
-    }
-    cur = o;
-  }
-  return cur;
-}
