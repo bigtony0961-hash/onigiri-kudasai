@@ -1,10 +1,28 @@
-importScripts('ort.wasm.min.js');
-ort.env.wasm.numThreads = 1;
-ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
-const cache = {};
+const CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+const files = {}, sessions = {};
+let engine;
 
-async function load(name) {
-  if (cache[name]) return cache[name];
+// GPU를 쓸 수 있으면 GPU로, 아니면 CPU 코어 여러 개로 그린다
+function boot() {
+  return engine ||= (async () => {
+    let gpu = false;
+    try { if (!self.name.includes('cpu')) {
+        const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+        gpu = !!a && !(a.isFallbackAdapter || a.info?.isFallbackAdapter);
+      } } catch {}
+    importScripts(gpu ? CDN + 'ort.webgpu.min.js' : 'ort.wasm.min.js');
+    ort.env.wasm.wasmPaths = CDN;
+    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+    ort.env.logLevel = 'error';
+    return gpu ? 'webgpu' : 'wasm';
+  })();
+}
+
+function model(name) {
+  return files[name] ||= download(name).catch(e => { delete files[name]; throw e; });
+}
+
+async function download(name) {
   const parts = [];
   let got = 0;
   for (let i = 0; i < 3; i++) {
@@ -21,8 +39,18 @@ async function load(name) {
   const buf = new Uint8Array(got);
   let at = 0;
   for (const p of parts) { buf.set(p, at); at += p.length; }
-  postMessage({ type: 'prepare' });
-  return cache[name] = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
+  return buf;
+}
+
+// 모델을 읽고 작은 그림을 한 번 그려 둔다. 첫 그리기가 특히 느리기 때문이다
+function load(name) {
+  return sessions[name] ||= (async () => {
+    const [ep, buf] = await Promise.all([boot(), model(name)]);
+    postMessage({ type: 'prepare', gpu: ep === 'webgpu' });
+    const s = await ort.InferenceSession.create(buf, { executionProviders: [ep] });
+    if (ep === 'webgpu') (await s.run({ x: new ort.Tensor('float32', new Float32Array(3 * 448 * 352), [1, 3, 448, 352]) })).y.dispose();
+    return s;
+  })().catch(e => { delete sessions[name]; throw e; });
 }
 
 // AI 모델을 받을 수 없을 때 쓰는 붓질 필터 (Kuwahara)
@@ -49,27 +77,29 @@ function paint(s, w, h) {
   return out;
 }
 
-onmessage = async ({ data: { model, w, h, px } }) => {
+onmessage = async ({ data: { warm, id, model: name, w, h, px } }) => {
+  if (warm) return load(warm).then(async () => postMessage({ type: 'ready', ep: await engine, threads: ort.env.wasm.numThreads }), e => postMessage({ type: 'ready', ep: 'none', message: String(e) }));
   try {
     let session;
-    try { session = await load(model); }
+    try { session = await load(name); }
     catch (e) {
+      if (await engine === 'webgpu') throw e;
       postMessage({ type: 'draw' });
       const out = paint(px, w, h);
-      return postMessage({ type: 'done', out, lite: String(e && e.message || e) }, [out.buffer]);
+      return postMessage({ type: 'done', id, out, lite: String(e && e.message || e) }, [out.buffer]);
     }
-    postMessage({ type: 'draw' });
-    const n = w * h, x = new Float32Array(n * 3);
+    postMessage({ type: 'draw', gpu: await engine === 'webgpu' });
+    const n = w * h, x = new Float32Array(n * 3), t = performance.now();
     for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) x[c * n + i] = px[i * 4 + c] / 127.5 - 1;
     const { y } = await session.run({ x: new ort.Tensor('float32', x, [1, 3, h, w]) });
-    const out = new Uint8ClampedArray(n * 4);
+    const d = y.data, out = new Uint8ClampedArray(n * 4);
     for (let i = 0; i < n; i++) {
-      for (let c = 0; c < 3; c++) out[i * 4 + c] = (y.data[c * n + i] + 1) * 127.5;
+      for (let c = 0; c < 3; c++) out[i * 4 + c] = (d[c * n + i] + 1) * 127.5;
       out[i * 4 + 3] = 255;
     }
     y.dispose();
-    postMessage({ type: 'done', out }, [out.buffer]);
+    postMessage({ type: 'done', id, out, ms: performance.now() - t }, [out.buffer]);
   } catch (e) {
-    postMessage({ type: 'error', message: String(e && e.message || e) });
+    postMessage({ type: 'error', gpu: await Promise.resolve(engine).catch(() => 0) === 'webgpu', message: String(e && e.message || e) });
   }
 };
