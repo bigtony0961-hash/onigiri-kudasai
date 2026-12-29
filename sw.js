@@ -1,5 +1,5 @@
 // 앱 전체를 기기에 저장해 인터넷 없이 열리게 하고, CPU 코어를 여러 개 쓰는 데 필요한 헤더를 붙인다
-const CACHE = 'grim-v15', CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+const CACHE = 'grim-v16', CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
 const FILES = ['./', 'style.css', 'js/app.js', 'js/post.js', 'js/worker.js', 'js/image.js', 'js/face.js', 'js/model.js', 'js/fallback.js', 'js/ort.wasm.min.js', 'manifest.webmanifest', 'assets/icon-192.png', 'assets/cafe.jpg', 'assets/cafe-anime.jpg', 'models/face.bin', 'models/anime.part0.bin', 'models/anime.part1.bin', CDN + 'ort-wasm-simd-threaded.mjs', CDN + 'ort-wasm-simd-threaded.wasm'];
 const key = r => { const u = new URL(r.url || r); u.search = ''; u.hash = ''; return u.href; };
 addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); });

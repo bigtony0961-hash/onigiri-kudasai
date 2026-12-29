@@ -8,7 +8,7 @@ button,.pick{font:inherit;color:inherit;min-height:44px;border-radius:12px;borde
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
+header{display:grid;gap:6px;margin-bottom:12px}h1{white-space:nowrap}
 header span{color:var(--soft);font-size:14px}
 #stage{position:relative;background:var(--deep);border-radius:16px;overflow:hidden;line-height:0}
 #stage img{width:100%;display:block}
