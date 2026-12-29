@@ -73,7 +73,7 @@ async function merged(){
 }
 
 // 저장과 공유
-const fileName=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `그림카메라_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.jpg`};
+const fileName=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `오니기리구다사이_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.jpg`};
 $('save').onclick=async()=>{const a=document.createElement('a'),u=URL.createObjectURL(await merged());setTimeout(()=>URL.revokeObjectURL(u),60000);a.href=u;a.download=fileName();document.body.append(a);a.click();a.remove();$('hold').textContent='저장했어요. 갤러리나 다운로드 폴더에서 확인하세요.'};
 $('share').hidden=!navigator.canShare?.({files:[new File([''],'a.jpg',{type:'image/jpeg'})]});
 $('share').onclick=async()=>{try{await navigator.share({files:[new File([await merged()],fileName(),{type:'image/jpeg'})]})}catch(e){if(e.name!=='AbortError')$('hold').textContent='공유하지 못했어요. 저장한 뒤 갤러리에서 공유해 주세요.'}};
