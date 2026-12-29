@@ -3,50 +3,16 @@
 <title>그림 카메라</title>
 <meta name="claude:search" content="사진을 찍거나 고르면 손그림 애니메이션 장면으로 새로 그려 주는 카메라 웹앱. 여름·노을·밤비·숲속 분위기를 고르고 원본과 비교한다. 짙은 초록 바탕의 휴대폰용 화면. Photo to anime illustration camera filter.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#103b35"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#103b35"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icon-192.png"><link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
-<style>
-:root{--bg:#103b35;--deep:#0a2925;--ink:#fbf6e6;--soft:#b9d3c6;--sky:#8fd6dc;--red:#e8513a;--line:#2f6258}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:16px/1.55 "Gowun Dodum","Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-x:clip}
-main{max-width:520px;margin:auto;padding:16px 16px 32px}
-h1{font:400 32px/1.05 Jua,"Apple SD Gothic Neo",sans-serif;margin:0}
-button,.pick{font:inherit;color:inherit;min-height:44px;border-radius:12px;border:1px solid var(--line);background:none;cursor:pointer}
-:focus-visible,.pick:focus-within{outline:3px solid var(--sky);outline-offset:2px}
-[hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body><main>
-<style>
-header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
-header span{color:var(--soft);font-size:14px}
-#stage{position:relative;background:var(--deep);border-radius:16px;overflow:hidden;line-height:0}
-#stage img{width:100%;display:block}
-#art{position:absolute;inset:0;height:100%;object-fit:cover;-webkit-touch-callout:default}
-#edge{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--ink);pointer-events:none}
-.tag{position:absolute;top:12px;padding:5px 12px;border-radius:8px;background:var(--deep);color:var(--ink);font-size:14px;line-height:1.4;pointer-events:none}#tagL{left:12px}#tagR{right:12px}
-#busy{position:absolute;inset:auto 0 0;background:var(--deep);padding:12px 16px;line-height:1.4}
-#bar{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}
-#bar i{display:block;height:100%;width:0;background:var(--sky)}
-#cmp{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;min-height:44px;font-size:14px;color:var(--soft)}
-input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--sky)}
-#msg{margin:0;min-height:24px;font-size:14px;color:var(--soft)}
-</style>
+<link rel="stylesheet" href="style.css">
+</head><body><main>
 <header><h1>그림 카메라</h1><span>찍으면 애니메이션이 돼요</span></header>
-<div id="stage"><img id="photo" src="cafe.jpg" alt="원본 사진"><img id="art" src="cafe-anime.jpg" alt="그림으로 바뀐 사진"><div id="edge"></div><span class="tag" id="tagL">원본</span><span class="tag" id="tagR">그림</span>
+<div id="stage"><img id="photo" src="assets/cafe.jpg" alt="원본 사진"><img id="art" src="assets/cafe-anime.jpg" alt="그림으로 바뀐 사진"><div id="edge"></div><span class="tag" id="tagL">원본</span><span class="tag" id="tagR">그림</span>
 <div id="busy" hidden><span id="step" aria-live="polite"></span> <span id="sec"></span><div id="bar"><i></i></div></div></div>
-<label id="cmp" for="split"><span>밀어서 비교</span><input type="range" id="split" min="0" max="100" value="50" aria-label="원본과 그림의 경계 위치"></label>
+<label class="slide" for="split"><span>밀어서 비교</span><input type="range" id="split" min="0" max="100" value="50" aria-label="원본과 그림의 경계 위치"><span></span></label>
+<label class="slide" for="power"><span>변환 강도</span><input type="range" id="power" min="0" max="100" value="100"><output id="powerv" for="power">100%</output></label>
 <p id="msg" aria-live="polite">예시예요. 오른쪽은 이 앱이 그린 그림이에요.</p>
-<style>
-#act{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;margin:10px 0 20px}
-.pick{position:relative;display:grid;place-items:center;min-height:56px;font-size:18px}
-.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
-#shoot{background:var(--red);border-color:var(--red);color:#fff;font-family:Jua,sans-serif;font-size:21px}
-fieldset{border:0;padding:0;margin:0 0 16px}legend{padding:0;margin-bottom:6px;color:var(--soft);font-size:14px}
-.row{display:flex;flex-wrap:wrap;gap:8px}.row button{padding:0 14px;flex:1 0 auto}
-.row button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--deep)}
-#out{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}#share{flex:1;min-height:52px}#hold{flex-basis:100%;font-size:14px;color:var(--soft)}#save{background:var(--sky);border-color:var(--sky);color:var(--deep);flex:2;min-height:52px;font-size:17px}
-footer{border-top:1px solid var(--line);padding-top:12px;color:var(--soft);font-size:14px}footer p{margin:0 0 6px}
-</style>
 <div id="act"><label class="pick" id="shoot">사진 찍기<input type="file" id="cam" accept="image/*" capture="environment"></label>
 <label class="pick">앨범<input type="file" id="album" accept="image/*"></label></div>
 <div id="out" hidden><button id="save">그림 저장하기</button><button id="share" hidden>공유</button><span id="hold" aria-live="polite"></span></div>
@@ -55,102 +21,6 @@ footer{border-top:1px solid var(--line);padding-top:12px;color:var(--soft);font-
 <fieldset><legend>크기</legend><div class="row" id="size"></div></fieldset>
 <footer><p>변환은 이 기기 안에서만 해요. 사진은 전송되지 않아요.</p><p id="off" aria-live="polite">인터넷 없이 쓸 준비를 하는 중이에요.</p><p>AI로 만든 그림이에요. 변환 모델: AnimeGANv3 (Asher Chan, 비상업용). 얼굴 찾기: YuNet (Shiqi Yu).</p></footer>
 </main>
-<script>
-{
-const $=i=>document.getElementById(i),art=$('art'),photo=$('photo'),split=$('split');
-const sets={
-  face:[['char','캐릭터처럼'],['plain','원래 비율']],
-  mood:[['tale','따뜻한 동화'],['none','그대로'],['summer','맑은 여름'],['sunset','노을'],['rain','비 오는 밤'],['forest','숲속']],
-  size:[['640','빠르게'],['768','보통'],['1024','선명하게']]
-};
-// 분위기: 채도, 밝기, 대비, [곱하는 색], [그림자에 더하는 색]
-const moods={none:[1,1,1,[1,1,1],[0,0,0]],summer:[1.35,1.08,1.04,[1,1.02,1.03],[4,10,14]],sunset:[1.08,.97,1.02,[1.08,.97,.84],[18,4,16]],rain:[.8,.66,1.08,[.78,.95,1.12],[4,14,26]],forest:[1.2,.96,1.03,[.92,1.08,.9],[2,14,8]]};
-// '따뜻한 동화' 색 변환: [1,r,g,b,rr,gg,bb,rg,rb,gb] 의 계수
-const tone=[[0.0337,0.8861,-0.0662,0.1573,0.0237,0.0496,0.2081,-0.0416,-0.1851,0.0368],[0.0376,0.0337,1.0118,0.0219,-0.0055,-0.0453,0.1034,-0.0592,-0.0657,0.0226],[0.0295,0.056,0.1294,0.8945,-0.003,0.041,-0.058,0.0331,-0.0729,-0.0519]];
-const pick={face:'char',mood:'tale',size:'640'};
-let worker,src=null,raw=null,count=0,urls=[],tick,run=0;
-
-// a: 그림이 보이는 비율. 왼쪽은 원본, 오른쪽은 그림
-const show=a=>{const x=100-a;split.value=x;art.style.clipPath=`inset(0 0 0 ${x}%)`;$('edge').style.left=x+'%';$('edge').hidden=x<1||x>99;$('tagL').hidden=x<15;$('tagR').hidden=x>85};
-split.oninput=()=>show(100-split.value);show(50);
-
-for(const k in sets){
-  $(k).innerHTML=sets[k].map(([v,t])=>`<button id="${k}-${v}" data-v="${v}" aria-pressed="${pick[k]===v}">${t}</button>`).join('');
-  $(k).onclick=e=>{const b=e.target.closest('button');if(!b||pick[k]===b.dataset.v)return;
-    pick[k]=b.dataset.v;for(const o of $(k).children)o.setAttribute('aria-pressed',o===b);
-    if(k==='mood'&&raw)grade();else if(src&&!(k==='face'&&raw&&!count))convert();else if(!src)sample()};
-}
-const toUrl=(c,q)=>new Promise(r=>c.toBlob(b=>{const u=URL.createObjectURL(b);urls.push(u);r(u)},'image/jpeg',q));
-function idle(){clearInterval(tick);$('busy').hidden=true}
-function fail(t){idle();$('msg').textContent=t}
-
-async function open(file){
-  if(!file)return;
-  const u=URL.createObjectURL(file),im=new Image();im.src=u;
-  try{await im.decode()}catch{URL.revokeObjectURL(u);return fail('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.')}
-  src=im;convert();
-}
-async function sample(){const im=new Image();im.src='cafe.jpg';await im.decode();src=im;convert()}
-for(const i of ['cam','album'])$(i).onchange=e=>{open(e.target.files[0]);e.target.value=''};
-
-function make(){
-  worker=new Worker('worker.js');
-  worker.onerror=()=>{worker=null;fail('변환을 시작하지 못했어요. 새로고침한 뒤 다시 해 주세요.')};
-  worker.onmessage=({data:d})=>{
-    const bar=$('bar').firstChild;
-    if(d.type==='ready')return console.info('ready',d.threads);
-    if(d.type==='load'){if(!$('busy').hidden){$('step').textContent='그림 도구 받는 중';$('sec').textContent=(d.got/1e6).toFixed(1)+' / 7.0MB';bar.style.width=Math.min(100,d.got/69716)+'%'}return}
-    if(d.type==='error'){console.error(d.message);if(!d.warm&&d.id===run)fail(navigator.onLine?'변환하지 못했어요. ‘빠르게’로 바꿔 다시 해 주세요.':'처음 한 번은 인터넷에 연결해서 열어 주세요.');return}
-    if(d.id!==run)return;
-    if(d.type==='draw'){const t=Date.now();$('step').textContent='그리는 중';bar.style.width='0';clearInterval(tick);tick=setInterval(()=>{const e=(Date.now()-t)/1000;$('sec').textContent=Math.round(e)+'초';bar.style.width=95*(1-Math.exp(-e/6))+'%'},250)}
-    if(d.type==='faces'&&d.n)$('step').textContent='얼굴 '+d.n+'명을 찾아 그리는 중';
-    if(d.type==='done'){console.info('ms',d.ms,'faces',d.n);count=d.n;raw=new ImageData(d.out,size.w,size.h);idle();grade()}
-  };
-}
-let size;
-async function convert(){
-  const id=++run,L=Math.max(src.naturalWidth,src.naturalHeight),k=Math.min(1,1600/L),W=Math.round(src.naturalWidth*k),H=Math.round(src.naturalHeight*k),q=pick.size/Math.max(W,H);
-  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(src,0,0,W,H);
-  const old=urls;urls=[];photo.src=await toUrl(c,.92);if(id!==run)return;
-  const r=v=>Math.max(256,Math.round(v*q/32)*32);size={w:r(W),h:r(H)};
-  raw=null;show(0);old.forEach(URL.revokeObjectURL);$('out').hidden=true;$('msg').textContent='';
-  $('busy').hidden=false;$('step').textContent='준비하는 중';$('sec').textContent='';$('bar').firstChild.style.width='0';clearInterval(tick);
-  if(!worker)make();
-  const px=x.getImageData(0,0,W,H).data;worker.postMessage({id,px,W,H,...size,char:pick.face==='char'},[px.buffer]);
-}
-
-async function grade(){
-  const from=raw,p=raw.data,o=new ImageData(raw.width,raw.height),q=o.data,tale=pick.mood==='tale',[sat,br,con,mul,add]=moods[tale?'none':pick.mood];
-  for(let i=0;i<p.length;i+=4){
-    if(tale){
-      const r=p[i]/255,g=p[i+1]/255,b=p[i+2]/255,f=[1,r,g,b,r*r,g*g,b*b,r*g,r*b,g*b],c=[0,0,0];
-      for(let k=0;k<3;k++){let v=0;for(let j=0;j<10;j++)v+=tone[k][j]*f[j];c[k]=Math.max(0,Math.min(1,v))*255}
-      const l=.3*c[0]+.59*c[1]+.11*c[2];for(let k=0;k<3;k++)q[i+k]=l+(c[k]-l)*1.15;
-    }else{
-      const l=.3*p[i]+.59*p[i+1]+.11*p[i+2],sh=1-l/255;
-      for(let k=0;k<3;k++)q[i+k]=((l+(p[i+k]-l)*sat)*br*mul[k]+add[k]*sh-128)*con+128;
-    }
-    q[i+3]=255;
-  }
-  const c=document.createElement('canvas');c.width=o.width;c.height=o.height;c.getContext('2d').putImageData(o,0,0);
-  const u=await toUrl(c,.94);if(raw!==from)return;
-  art.src=u;show(100);$('out').hidden=false;$('hold').textContent='';$('msg').textContent='완성됐어요. 막대를 움직여 원본과 비교해 보세요.';
-}
-
-// 저장과 공유
-const fileName=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `그림카메라_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.jpg`};
-$('save').onclick=()=>{const a=document.createElement('a');a.href=art.src;a.download=fileName();document.body.append(a);a.click();a.remove();$('hold').textContent='저장했어요. 갤러리나 다운로드 폴더에서 확인하세요.'};
-$('share').hidden=!navigator.canShare?.({files:[new File([''],'a.jpg',{type:'image/jpeg'})]});
-$('share').onclick=async()=>{try{await navigator.share({files:[new File([await(await fetch(art.src)).blob()],fileName(),{type:'image/jpeg'})]})}catch(e){if(e.name!=='AbortError')$('hold').textContent='공유하지 못했어요. 저장한 뒤 갤러리에서 공유해 주세요.'}};
-
-// 앱을 기기에 저장하고, AI를 미리 준비해 둔다
-(async()=>{
-  try{
-    await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
-    $('off').textContent='이제 인터넷 없이도 쓸 수 있어요.';
-    if(!self.crossOriginIsolated&&!sessionStorage.getItem('iso8')&&!src){sessionStorage.setItem('iso8','1');return location.reload()}
-  }catch(e){console.warn(String(e));$('off').textContent=navigator.onLine?'이 브라우저에서는 오프라인 저장이 안 돼요. 크롬에서 열어 주세요.':'지금은 오프라인이에요.'}
-  if(!worker){make();worker.postMessage({warm:1})}
-})();
-}
-</script></body></html>
+<script src="js/post.js"></script>
+<script src="js/app.js"></script>
+</body></html>

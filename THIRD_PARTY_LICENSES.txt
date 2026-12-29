@@ -1,10 +1,10 @@
 이 앱이 사용하는 오픈소스
 
-== anime.part*.bin: AnimeGANv3 (Asher Chan) ==
+== models/anime.part*.bin: AnimeGANv3 (Asher Chan) ==
 https://github.com/TachibanaYoshino/AnimeGANv3
 비상업적 용도로만 쓸 수 있습니다. 상업적으로 쓰려면 제작자에게 허락을 받아야 합니다.
 
-== face.bin: YuNet, libfacedetection.train ==
+== models/face.bin: YuNet, libfacedetection.train ==
 BSD 3-Clause License
 
 Copyright (c) 2022-2026, Shiqi Yu <shiqi.yu@gmail.com>
@@ -35,6 +35,6 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-== ort*: onnxruntime-web 1.20.1 ==
+== js/ort*: onnxruntime-web 1.20.1 ==
 MIT License, Copyright (c) Microsoft Corporation
 https://github.com/microsoft/onnxruntime/blob/main/LICENSE
