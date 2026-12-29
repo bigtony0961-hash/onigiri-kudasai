@@ -44,12 +44,12 @@ input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--sky)}
 fieldset{border:0;padding:0;margin:0 0 16px}legend{padding:0;margin-bottom:6px;color:var(--soft);font-size:14px}
 .row{display:flex;flex-wrap:wrap;gap:8px}.row button{padding:0 14px;flex:1 0 auto}
 .row button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--deep)}
-#out{display:grid;gap:8px;margin-bottom:16px}#save{background:var(--sky);border-color:var(--sky);color:var(--deep);width:100%}
+#out{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}#share{flex:1;min-height:52px}#hold{flex-basis:100%;font-size:14px;color:var(--soft)}#save{background:var(--sky);border-color:var(--sky);color:var(--deep);flex:2;min-height:52px;font-size:17px}
 footer{border-top:1px solid var(--line);padding-top:12px;color:var(--soft);font-size:14px}footer p{margin:0 0 6px}
 </style>
 <div id="act"><label class="pick" id="shoot">사진 찍기<input type="file" id="cam" accept="image/*" capture="environment"></label>
 <label class="pick">앨범<input type="file" id="album" accept="image/*"></label></div>
-<div id="out" hidden><button id="save" hidden>그림 저장하기</button><span id="hold" style="font-size:14px;color:var(--soft)">그림을 길게 누르면 저장할 수 있어요.</span></div>
+<div id="out" hidden><button id="save">그림 저장하기</button><button id="share" hidden>공유</button><span id="hold" aria-live="polite"></span></div>
 <fieldset><legend>얼굴</legend><div class="row" id="face"></div></fieldset>
 <fieldset><legend>분위기</legend><div class="row" id="mood"></div></fieldset>
 <fieldset><legend>크기</legend><div class="row" id="size"></div></fieldset>
@@ -134,11 +134,14 @@ async function grade(){
   }
   const c=document.createElement('canvas');c.width=o.width;c.height=o.height;c.getContext('2d').putImageData(o,0,0);
   const u=await toUrl(c,.94);if(raw!==from)return;
-  art.src=u;show(100);$('out').hidden=false;$('msg').textContent='완성됐어요. 막대를 움직여 원본과 비교해 보세요.';
+  art.src=u;show(100);$('out').hidden=false;$('hold').textContent='';$('msg').textContent='완성됐어요. 막대를 움직여 원본과 비교해 보세요.';
 }
 
-window.claude?.use?.('downloads').then(d=>{if(!d)return;$('save').hidden=false;$('hold').hidden=true;
-  $('save').onclick=async()=>{try{await d.save({filename:'그림카메라-'+Date.now()+'.jpg',data:await(await fetch(art.src)).blob()})}catch{$('hold').hidden=false}}}).catch(()=>{});
+// 저장과 공유
+const fileName=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `그림카메라_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.jpg`};
+$('save').onclick=()=>{const a=document.createElement('a');a.href=art.src;a.download=fileName();document.body.append(a);a.click();a.remove();$('hold').textContent='저장했어요. 갤러리나 다운로드 폴더에서 확인하세요.'};
+$('share').hidden=!navigator.canShare?.({files:[new File([''],'a.jpg',{type:'image/jpeg'})]});
+$('share').onclick=async()=>{try{await navigator.share({files:[new File([await(await fetch(art.src)).blob()],fileName(),{type:'image/jpeg'})]})}catch(e){if(e.name!=='AbortError')$('hold').textContent='공유하지 못했어요. 저장한 뒤 갤러리에서 공유해 주세요.'}};
 
 // 앱을 기기에 저장하고, AI를 미리 준비해 둔다
 (async()=>{
